@@ -4,7 +4,7 @@
   "title": "EntityAPI",
   "version": "1.0.0",
   "summary": "Korean, Japanese and English company names to official company numbers",
-  "description": "Everything is free for now. Each account can look up 500 names an hour and 1000 a day, and limits may change with usage. Sign in at https://entityapi.keepoz.app/account/ to make a key. Limits belong to the account and are shared by its keys, with 60 requests a minute. All accounts also share a daily cap of 40,000 names. In its last quarter a request is accepted only if the account total for the day stays at 100 names or fewer, and the first 10 names of the day still work after it is used up, until the total reaches 60,000. Each network address can send 300 requests a minute. Show the source notice from GET /v1/sources when you publish the data.",
+  "description": "Everything is free for now. Each account can look up 1000 names an hour and 1000 a day, and limits may change with usage. Sign in at https://entityapi.keepoz.app/account/ to make a key. Limits belong to the account and are shared by its keys, with 60 requests a minute. All accounts also share a daily cap of 40,000 names. In its last quarter a request is accepted only if the account total for the day stays at 100 names or fewer, and the first 10 names of the day still work after it is used up, until the total reaches 60,000. Each network address can send 300 requests a minute. Show the source notice from GET /v1/sources when you publish the data.",
   "termsOfService": "https://entityapi.keepoz.app/terms/",
   "contact": {
    "url": "https://www.keepoz.app/en/contact/"
@@ -1102,6 +1102,168 @@
      },
      "409": {
       "description": "The current state does not allow it, for example five keys already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/account/batch": {
+   "post": {
+    "operationId": "enrichFromAccount",
+    "summary": "Same as batch-enrich, for the signed-in list page. Counts against the same account limits as your keys",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "queries": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "Company name in Korean, Japanese or English",
+           "maxLength": 200
+          },
+          "maxItems": 100
+         },
+         "country_hint": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Two-letter country code such as KR, JP or US",
+          "maxLength": 2
+         }
+        },
+        "required": [
+         "queries"
+        ]
+       },
+       "example": {
+        "queries": [
+         "삼성전자",
+         "トヨタ自動車"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "results": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Company"
+           },
+           "description": "In the order you sent"
+          },
+          "total": {
+           "type": "integer"
+          },
+          "succeeded": {
+           "type": "integer"
+          },
+          "failed": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "results",
+          "total",
+          "succeeded",
+          "failed"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A value is not allowed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is over 200,000 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
       "content": {
        "application/json": {
         "schema": {

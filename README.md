@@ -74,7 +74,7 @@ Everything is free for now.
 | Current limits |  |
 | --- | --- |
 | Requests a minute, per account | 60 |
-| Names an hour, per account | 500 |
+| Names an hour, per account | 1,000 |
 | Names a day, per account | 1,000 |
 | Names a day, all accounts together | 40,000 |
 
