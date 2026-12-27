@@ -1,0 +1,2272 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "EntityAPI",
+  "version": "1.0.0",
+  "summary": "Korean, Japanese and English company names to official company numbers",
+  "description": "Everything is free for now. Each account can look up 500 names an hour and 1000 a day, and limits may change with usage. Sign in at https://entityapi.keepoz.app/account/ to make a key. Limits belong to the account and are shared by its keys, with 60 requests a minute. All accounts also share a daily cap of 40,000 names. In its last quarter a request is accepted only if the account total for the day stays at 100 names or fewer, and the first 10 names of the day still work after it is used up, until the total reaches 60,000. Each network address can send 300 requests a minute. Show the source notice from GET /v1/sources when you publish the data.",
+  "termsOfService": "https://entityapi.keepoz.app/terms/",
+  "contact": {
+   "url": "https://www.keepoz.app/en/contact/"
+  }
+ },
+ "servers": [
+  {
+   "url": "https://entityapi.keepoz.app"
+  }
+ ],
+ "externalDocs": {
+  "url": "https://entityapi.keepoz.app/docs/",
+  "description": "User manual (English, Korean, Japanese)"
+ },
+ "security": [
+  {
+   "key": []
+  }
+ ],
+ "paths": {
+  "/v1/company/enrich": {
+   "post": {
+    "operationId": "enrichCompany",
+    "summary": "One name to one company. Counts as 1 name",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "query": {
+          "type": "string",
+          "description": "Company name in Korean, Japanese or English",
+          "maxLength": 200
+         },
+         "country_hint": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Two-letter country code such as KR, JP or US",
+          "maxLength": 2
+         }
+        },
+        "required": [
+         "query"
+        ]
+       },
+       "example": {
+        "query": "トヨタ自動車",
+        "country_hint": "JP"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "X-RateLimit-Remaining-Hour": {
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining-Day": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Company"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is over 200,000 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/company/batch-enrich": {
+   "post": {
+    "operationId": "enrichCompanies",
+    "summary": "Up to 100 names at once. Counts as the number of names",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "queries": {
+          "type": "array",
+          "items": {
+           "type": "string",
+           "description": "Company name in Korean, Japanese or English",
+           "maxLength": 200
+          },
+          "maxItems": 100
+         },
+         "country_hint": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "description": "Two-letter country code such as KR, JP or US",
+          "maxLength": 2
+         }
+        },
+        "required": [
+         "queries"
+        ]
+       },
+       "example": {
+        "queries": [
+         "삼성전자",
+         "トヨタ自動車"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "X-RateLimit-Remaining-Hour": {
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining-Day": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "results": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Company"
+           },
+           "description": "In the order you sent"
+          },
+          "total": {
+           "type": "integer"
+          },
+          "succeeded": {
+           "type": "integer"
+          },
+          "failed": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "results",
+          "total",
+          "succeeded",
+          "failed"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A value is not allowed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is over 200,000 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/company/search": {
+   "get": {
+    "operationId": "searchCompanies",
+    "summary": "Companies with a similar name. Counts as 1 name",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Company name in Korean, Japanese or English",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 20,
+       "default": 10
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "X-RateLimit-Remaining-Hour": {
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining-Day": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "results": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Candidate"
+           }
+          },
+          "total": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "results",
+          "total"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/company/lookup": {
+   "get": {
+    "operationId": "lookupCompany",
+    "summary": "Company by official number or website domain. Counts as 1 name",
+    "description": "Give exactly one number or domain.",
+    "parameters": [
+     {
+      "name": "lei",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Legal Entity Identifier"
+      }
+     },
+     {
+      "name": "corporate_number",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Japanese corporate number (13 digits)"
+      }
+     },
+     {
+      "name": "registration_number",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Korean corporate registration number (13 digits)"
+      }
+     },
+     {
+      "name": "business_number",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Korean business registration number (10 digits)"
+      }
+     },
+     {
+      "name": "edinet_code",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "EDINET code (Japan)"
+      }
+     },
+     {
+      "name": "ticker",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Stock code. Give country too, because codes repeat across countries"
+      }
+     },
+     {
+      "name": "isin",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "ISIN"
+      }
+     },
+     {
+      "name": "domain",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Domain, website address or email address. For email, send only the part after @. If companies share the domain by path, send the full address",
+       "maxLength": 200,
+       "examples": [
+        "samsung.com"
+       ]
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Two-letter country code such as KR, JP or US",
+       "maxLength": 2
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "headers": {
+       "X-RateLimit-Remaining-Hour": {
+        "schema": {
+         "type": "integer"
+        }
+       },
+       "X-RateLimit-Remaining-Day": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Company"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A value is not allowed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/usage": {
+   "get": {
+    "operationId": "getUsage",
+    "summary": "Limits and what the account has used. Not counted",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "plan": {
+           "type": "string"
+          },
+          "limits": {
+           "$ref": "#/components/schemas/Limits"
+          },
+          "used": {
+           "$ref": "#/components/schemas/Counts"
+          },
+          "remaining": {
+           "$ref": "#/components/schemas/Counts"
+          },
+          "resets_in": {
+           "type": "object",
+           "properties": {
+            "hour": {
+             "type": "integer"
+            },
+            "day": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "hour",
+            "day"
+           ],
+           "description": "Seconds"
+          },
+          "billing": {
+           "anyOf": [
+            {
+             "$ref": "#/components/schemas/Billing"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "plan",
+          "limits",
+          "used",
+          "remaining",
+          "resets_in",
+          "billing"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/keys": {
+   "post": {
+    "operationId": "createKeyMoved",
+    "summary": "Keys are no longer made here. Always answers 401 with the sign-in address",
+    "security": [],
+    "responses": {
+     "401": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "detail": {
+           "type": "string"
+          },
+          "login": {
+           "type": "string",
+           "format": "uri"
+          }
+         },
+         "required": [
+          "detail",
+          "login"
+         ]
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteKey",
+    "summary": "Delete this key",
+    "responses": {
+     "204": {
+      "description": "Done. No body"
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The current state does not allow it, for example five keys already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/keys/rotate": {
+   "post": {
+    "operationId": "rotateKey",
+    "summary": "Replace this key. The old one stops working at once",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string",
+           "description": "Shown only once"
+          },
+          "note": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "key",
+          "note"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/demo": {
+   "get": {
+    "operationId": "tryDemo",
+    "summary": "Trial lookup used by the front page. Works only from that page (Sec-Fetch-Site: same-origin)",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "Company name in Korean, Japanese or English",
+       "maxLength": 200
+      }
+     },
+     {
+      "name": "country",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "description": "Two-letter country code such as KR, JP or US",
+       "maxLength": 2
+      }
+     }
+    ],
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Company"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/account": {
+   "get": {
+    "operationId": "getAccount",
+    "summary": "The signed-in account: limits, usage and keys. Answers 204 with no body when not signed in",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Account"
+        }
+       }
+      }
+     },
+     "204": {
+      "description": "Not signed in. No body"
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "delete": {
+    "operationId": "deleteAccount",
+    "summary": "Delete the account and its keys",
+    "responses": {
+     "204": {
+      "description": "Done. No body"
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The current state does not allow it, for example five keys already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/account/keys": {
+   "post": {
+    "operationId": "addAccountKey",
+    "summary": "Make a key",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string",
+          "maxLength": 40
+         }
+        },
+        "required": []
+       },
+       "example": {
+        "label": "server"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "integer"
+          },
+          "key": {
+           "type": "string",
+           "description": "Shown only once"
+          },
+          "note": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "key",
+          "note"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The current state does not allow it, for example five keys already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is over 200,000 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/account/keys/{id}/rotate": {
+   "post": {
+    "operationId": "rotateAccountKey",
+    "summary": "Replace one of your keys",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "integer"
+          },
+          "key": {
+           "type": "string",
+           "description": "Shown only once"
+          },
+          "note": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "key",
+          "note"
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "409": {
+      "description": "The current state does not allow it, for example five keys already",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/account/keys/{id}": {
+   "delete": {
+    "operationId": "deleteAccountKey",
+    "summary": "Delete one of your keys",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Done. No body"
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/account/logout": {
+   "post": {
+    "operationId": "signOut",
+    "summary": "End this session",
+    "responses": {
+     "204": {
+      "description": "Done. No body"
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v1/sources": {
+   "get": {
+    "operationId": "listSources",
+    "summary": "Data sources, licenses and dates",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "data_as_of": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "notice": {
+           "type": "string"
+          },
+          "sources": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "url": {
+              "type": "string"
+             },
+             "license": {
+              "type": "string"
+             },
+             "fetched_on": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date"
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "url",
+             "license",
+             "fetched_on"
+            ]
+           }
+          }
+         },
+         "required": [
+          "data_as_of",
+          "notice",
+          "sources"
+         ]
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "operationId": "getHealth",
+    "summary": "Service state",
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "status": {
+           "type": "string"
+          },
+          "service": {
+           "type": "string"
+          },
+          "version": {
+           "type": "string"
+          },
+          "companies": {
+           "type": "integer"
+          }
+         },
+         "required": [
+          "status",
+          "service",
+          "version",
+          "companies"
+         ]
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "key": {
+    "type": "apiKey",
+    "in": "header",
+    "name": "X-API-Key"
+   },
+   "session": {
+    "type": "apiKey",
+    "in": "cookie",
+    "name": "__Host-eapi_sess"
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "properties": {
+     "detail": {
+      "type": "string",
+      "description": "What went wrong, in English"
+     }
+    },
+    "required": [
+     "detail"
+    ]
+   },
+   "Identifiers": {
+    "type": "object",
+    "properties": {
+     "lei": {
+      "type": "string",
+      "description": "Legal Entity Identifier"
+     },
+     "corporate_number": {
+      "type": "string",
+      "description": "Japanese corporate number (13 digits)"
+     },
+     "registration_number": {
+      "type": "string",
+      "description": "Korean corporate registration number (13 digits)"
+     },
+     "business_number": {
+      "type": "string",
+      "description": "Korean business registration number (10 digits)"
+     },
+     "edinet_code": {
+      "type": "string",
+      "description": "EDINET code (Japan)"
+     },
+     "ticker": {
+      "type": "string",
+      "description": "Stock code. Give country too, because codes repeat across countries"
+     },
+     "isin": {
+      "type": "string",
+      "description": "ISIN"
+     }
+    },
+    "required": [],
+    "description": "Only the numbers we know are present."
+   },
+   "Parent": {
+    "type": "object",
+    "properties": {
+     "lei": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "lei",
+     "name"
+    ]
+   },
+   "Candidate": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "null for a company found only in the company register"
+     },
+     "name_ko": {
+      "type": "string"
+     },
+     "name_en": {
+      "type": "string"
+     },
+     "name_ja": {
+      "type": "string"
+     },
+     "confidence": {
+      "type": "number"
+     },
+     "matched_on": {
+      "type": "string",
+      "enum": [
+       "name",
+       "alias",
+       "brand",
+       "former",
+       "reading",
+       "partial",
+       "similar",
+       "domain",
+       "registry",
+       "lei",
+       "corporate_number",
+       "registration_number",
+       "business_number",
+       "edinet_code",
+       "ticker",
+       "isin"
+      ]
+     },
+     "country": {
+      "type": "string"
+     },
+     "identifiers": {
+      "$ref": "#/components/schemas/Identifiers"
+     },
+     "status": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "closed when the company no longer exists"
+     },
+     "address": {
+      "type": "string",
+      "description": "Registered address. Only on candidates from the company register"
+     }
+    },
+    "required": [
+     "id",
+     "name_ko",
+     "name_en",
+     "name_ja",
+     "confidence",
+     "matched_on",
+     "country",
+     "identifiers",
+     "status"
+    ]
+   },
+   "Address": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Registered address as written in the source, in Korean or Japanese"
+     },
+     "postal_code": {
+      "type": "string",
+      "description": "Empty when unknown"
+     },
+     "updated": {
+      "type": "string",
+      "description": "Date the source last changed its record of this company (YYYY-MM-DD)"
+     }
+    },
+    "required": [
+     "text",
+     "postal_code",
+     "updated"
+    ]
+   },
+   "Company": {
+    "type": "object",
+    "properties": {
+     "matched": {
+      "type": "boolean",
+      "description": "false when no company could be confirmed. Every field from legal_name to sources is then null."
+     },
+     "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "query": {
+      "type": "string",
+      "description": "The name or number you sent"
+     },
+     "id": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Our row number. It can change and is null for a company found only in the company register, so store identifiers instead"
+     },
+     "matched_on": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "How the name matched"
+     },
+     "ambiguous": {
+      "type": "boolean",
+      "description": "true when other companies fit about as well. They are in candidates."
+     },
+     "candidates": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Candidate"
+      }
+     },
+     "candidates_total": {
+      "type": "integer",
+      "description": "How many companies in the register have this exact name. Only present when they are listed in candidates"
+     },
+     "legal_name": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "en": {
+        "type": "string"
+       },
+       "ko": {
+        "type": "string"
+       },
+       "ja": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "en",
+       "ko",
+       "ja"
+      ],
+      "description": "Representative name in each language. Empty when unknown."
+     },
+     "registered_name": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Name in the Korean or Japanese company register, when confirmed by number"
+     },
+     "aliases": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "properties": {
+       "en": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "ko": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "ja": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "en",
+       "ko",
+       "ja"
+      ]
+     },
+     "former_names": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "wikidata_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "country": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "website": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "address": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Address"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "industry": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "industry_code": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "founded": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "parent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Parent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "ultimate_parent": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Parent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "identifiers": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Identifiers"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "status": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "closed when the company no longer exists"
+     },
+     "sources": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      },
+      "description": "Source ids. See GET /v1/sources"
+     },
+     "message": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Explanation in English. It says so when the company register could not be checked: that answer may be incomplete, so ask again later"
+     }
+    },
+    "required": [
+     "matched",
+     "confidence",
+     "query",
+     "id",
+     "matched_on",
+     "ambiguous",
+     "candidates",
+     "legal_name",
+     "registered_name",
+     "aliases",
+     "former_names",
+     "wikidata_id",
+     "country",
+     "website",
+     "address",
+     "industry",
+     "industry_code",
+     "founded",
+     "parent",
+     "ultimate_parent",
+     "identifiers",
+     "status",
+     "sources",
+     "message"
+    ]
+   },
+   "Counts": {
+    "type": "object",
+    "properties": {
+     "hour": {
+      "type": "integer"
+     },
+     "day": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "hour",
+     "day"
+    ]
+   },
+   "Limits": {
+    "type": "object",
+    "properties": {
+     "hour": {
+      "type": "integer",
+      "description": "Names an hour"
+     },
+     "day": {
+      "type": "integer",
+      "description": "Names a day"
+     },
+     "minute": {
+      "type": "integer",
+      "description": "Requests a minute"
+     }
+    },
+    "required": [
+     "hour",
+     "day",
+     "minute"
+    ]
+   },
+   "Billing": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string"
+     },
+     "until": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "status",
+     "until"
+    ],
+    "description": "Always null while there are no paid products"
+   },
+   "Account": {
+    "type": "object",
+    "properties": {
+     "suspended": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "plan": {
+      "type": "string"
+     },
+     "limits": {
+      "$ref": "#/components/schemas/Limits"
+     },
+     "used": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "remaining": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "resets_in": {
+      "$ref": "#/components/schemas/Counts"
+     },
+     "billing": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Billing"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "integer"
+        },
+        "label": {
+         "type": "string"
+        },
+        "prefix": {
+         "type": "string"
+        },
+        "createdAt": {
+         "type": "string"
+        },
+        "lastUsed": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "active": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "label",
+        "prefix",
+        "createdAt",
+        "lastUsed",
+        "active"
+       ]
+      }
+     },
+     "maxKeys": {
+      "type": "integer"
+     },
+     "billingReady": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "suspended",
+     "reason",
+     "plan",
+     "limits",
+     "used",
+     "remaining",
+     "resets_in",
+     "billing",
+     "keys",
+     "maxKeys",
+     "billingReady"
+    ]
+   }
+  }
+ }
+}
