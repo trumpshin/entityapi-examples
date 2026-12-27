@@ -51,7 +51,8 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - The input is a UTF-8 CSV with a header row. The name column is `name`, `company`, `company_name`, `회사명` or `会社名`, or the one you give with `--name-column`.
 - The output is a new file (default `<input>.enriched.csv`). The input is never written to. Blank lines are dropped.
-- Added columns start with `entityapi_`: state, decision, reason, matched_on, confidence, ambiguous, names in English, Korean and Japanese, corporate, registration and business numbers, LEI, ticker, country, status, sent_with, country_hint.
+- Added columns start with `entityapi_`: state, decision, reason, matched_on, confidence, ambiguous, names in English, Korean and Japanese, corporate, registration and business numbers, LEI, ticker, country, status, invoice_number, invoice_status, invoice_as_of, sent_with, country_hint.
+- The `invoice_` columns are the Japanese qualified invoice registration (corporations only): `registered`, `cancelled`, `expired` or `not_listed`, as of the date in `invoice_as_of`. They are edited from National Tax Agency data and are not an official confirmation. They stay empty for companies outside Japan.
 - `entityapi_state` is `matched`, `not_matched`, `unchecked`, `pending`, `no_name` or `name_too_long` (over 200 characters).
 - Up to 100 names go in one request. A name that appears several times is sent once.
 - `--address-column`, `--website-column`, `--number-column` and `--country-column` send that column with the name. An address helps most when several companies share a name. A value that is too long, or a country that is not a two-letter code, is left out and the name is sent without it. Rows with the same name but different values are sent, and counted, separately.

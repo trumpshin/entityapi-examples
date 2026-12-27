@@ -51,7 +51,8 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - 入力は見出し行のあるUTF-8のCSVです。名前の列は`name`、`company`、`company_name`、`회사명`、`会社名`です。ほかの列名の場合は`--name-column`で指定します。
 - 結果は新しいファイル(既定は`<入力>.enriched.csv`)に書きます。入力ファイルには書き込みません。空行は除かれます。
-- 追加する列は`entityapi_`で始まります。state、decision、reason、matched_on、confidence、ambiguous、英語・韓国語・日本語の名前、法人番号・韓国の法人登録番号・事業者登録番号、LEI、ticker、country、status、sent_with、country_hintです。
+- 追加する列は`entityapi_`で始まります。state、decision、reason、matched_on、confidence、ambiguous、英語・韓国語・日本語の名前、法人番号・韓国の法人登録番号・事業者登録番号、LEI、ticker、country、status、invoice_number、invoice_status、invoice_as_of、sent_with、country_hintです。
+- `invoice_`の列は、日本の適格請求書発行事業者の登録状況です(法人のみ)。`invoice_as_of`の日付の時点で、`registered`(登録)、`cancelled`(取消)、`expired`(失効)、`not_listed`(登録なし)のいずれかです。国税庁のデータを加工したもので、公式の確認ではありません。日本以外の会社では空欄です。
 - `entityapi_state`は`matched`、`not_matched`、`unchecked`、`pending`、`no_name`、`name_too_long`(200文字超)のいずれかです。
 - 1回のリクエストで最大100件を送ります。同じ名前が複数回あっても送るのは一度です。
 - `--address-column`、`--website-column`、`--number-column`、`--country-column`を指定すると、その列を名前と一緒に送ります。同じ名前の会社が複数あるときは、住所がいちばん役に立ちます。長すぎる値や2文字コードでない国は外し、名前だけを送ります。名前が同じでも値が違う行は別々に送り、別々に数えます。

@@ -497,7 +497,7 @@
       "required": false,
       "schema": {
        "type": "string",
-       "description": "Japanese corporate number (13 digits)"
+       "description": "Japanese corporate number (13 digits). A qualified invoice number (T and 13 digits) is accepted too"
       }
      },
      {
@@ -1939,7 +1939,7 @@
      },
      "corporate_number": {
       "type": "string",
-      "description": "Japanese corporate number (13 digits)"
+      "description": "Japanese corporate number (13 digits). A qualified invoice number (T and 13 digits) is accepted too"
      },
      "registration_number": {
       "type": "string",
@@ -1987,6 +1987,53 @@
      "lei",
      "name"
     ]
+   },
+   "Invoice": {
+    "type": "object",
+    "properties": {
+     "number": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Qualified invoice issuer number: T and 13 digits. null when not_listed"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "registered",
+       "cancelled",
+       "expired",
+       "not_listed"
+      ]
+     },
+     "registered_on": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "YYYY-MM-DD. A date later than as_of or today means the registration has not started yet"
+     },
+     "ended_on": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Date of cancellation or expiry. It may be in the future while status is still registered"
+     },
+     "as_of": {
+      "type": "string",
+      "description": "Reference date of the source data, updated monthly"
+     }
+    },
+    "required": [
+     "number",
+     "status",
+     "registered_on",
+     "ended_on",
+     "as_of"
+    ],
+    "description": "Japanese qualified invoice issuer registration (corporations only, not sole proprietors). Edited by EntityAPI from data of the National Tax Agency; not an official confirmation. null when the company is not Japanese or there is no data"
    },
    "Candidate": {
     "type": "object",
@@ -2044,6 +2091,16 @@
       ],
       "description": "closed when the company no longer exists"
      },
+     "invoice": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Invoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "address": {
       "type": "string",
       "description": "Registered address. Only on candidates from the company register"
@@ -2069,7 +2126,8 @@
      "matched_on",
      "country",
      "identifiers",
-     "status"
+     "status",
+     "invoice"
     ]
    },
    "Address": {
@@ -2291,6 +2349,16 @@
       ],
       "description": "closed when the company no longer exists"
      },
+     "invoice": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Invoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "sources": {
       "type": [
        "array",
@@ -2413,6 +2481,7 @@
      "ultimate_parent",
      "identifiers",
      "status",
+     "invoice",
      "sources",
      "message"
     ]

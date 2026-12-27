@@ -51,7 +51,8 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - 입력은 머리글 줄이 있는 UTF-8 CSV입니다. 이름 열은 `name`, `company`, `company_name`, `회사명`, `会社名`이며, 다른 이름이면 `--name-column`으로 지정합니다.
 - 결과는 새 파일(기본 `<입력>.enriched.csv`)에 씁니다. 입력 파일에는 쓰지 않습니다. 빈 줄은 빠집니다.
-- 추가되는 열은 `entityapi_`로 시작합니다. state, decision, reason, matched_on, confidence, ambiguous, 영어·한국어·일본어 이름, 법인번호·법인등록번호·사업자등록번호, LEI, ticker, country, status, sent_with, country_hint입니다.
+- 추가되는 열은 `entityapi_`로 시작합니다. state, decision, reason, matched_on, confidence, ambiguous, 영어·한국어·일본어 이름, 법인번호·법인등록번호·사업자등록번호, LEI, ticker, country, status, invoice_number, invoice_status, invoice_as_of, sent_with, country_hint입니다.
+- `invoice_` 열은 일본 적격청구서(인보이스) 등록 상태입니다(법인만). `invoice_as_of` 날짜 기준으로 `registered`(등록), `cancelled`(취소), `expired`(실효), `not_listed`(등록 없음) 중 하나입니다. 일본 국세청 자료를 가공한 것이며 공식 확인은 아닙니다. 일본 회사가 아니면 비어 있습니다.
 - `entityapi_state`는 `matched`, `not_matched`, `unchecked`, `pending`, `no_name`, `name_too_long`(200자 초과) 중 하나입니다.
 - 한 요청에 이름을 100개까지 보냅니다. 여러 번 나오는 이름은 한 번만 보냅니다.
 - `--address-column`, `--website-column`, `--number-column`, `--country-column`을 쓰면 그 열을 이름과 함께 보냅니다. 이름이 같은 회사가 여럿일 때는 주소가 가장 도움이 됩니다. 너무 긴 값이나 두 글자 코드가 아닌 나라는 빼고 이름만 보냅니다. 이름이 같아도 값이 다른 행은 따로 보내고 따로 셉니다.

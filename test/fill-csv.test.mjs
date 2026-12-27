@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { link, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fillCsv, parseCsv, safeCell, toCsv, COLUMNS } from '../tools/fill-csv.mjs';
+import { fillCsv, parseCsv, safeCell, toCsv, toFields, COLUMNS } from '../tools/fill-csv.mjs';
 import { RateLimitError } from '../node/entityapi.mjs';
 
 const answer = (query) => ({
@@ -126,6 +126,16 @@ test('does not overwrite an unrelated output file', async (t) => {
 test('rejects input that is not UTF-8', async (t) => {
   const { input } = await folder(t, Buffer.from([0x6e, 0x0a, 0xbb, 0xef, 0x0a]));
   await assert.rejects(fillCsv({ input, client: fakeClient() }), /not UTF-8/);
+});
+
+test('writes the Japanese invoice registration, and leaves it empty when there is none', () => {
+  const field = (r, name) => toFields(r, '', '')[COLUMNS.indexOf(`entityapi_${name}`)];
+  const names = ['invoice_number', 'invoice_status', 'invoice_as_of'];
+  const invoice = { number: 'T0000000000000', status: 'registered', registered_on: '2023-10-01', ended_on: null, as_of: '2026-11-30' };
+  assert.deepEqual(names.map((n) => field({ ...answer('A'), invoice }, n)), ['T0000000000000', 'registered', '2026-11-30']);
+  assert.deepEqual(names.map((n) => field({ ...answer('A'), invoice: { ...invoice, number: null, status: 'not_listed' } }, n)), ['', 'not_listed', '2026-11-30']);
+  assert.deepEqual(names.map((n) => field({ ...answer('A'), invoice: null }, n)), ['', '', '']);
+  assert.equal(toFields(answer('A'), '', '').length, COLUMNS.length);
 });
 
 test('writes the documented columns', () => {

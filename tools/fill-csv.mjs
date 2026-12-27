@@ -14,7 +14,7 @@ export const COLUMNS = [
   'state', 'decision', 'reason', 'matched_on', 'confidence', 'ambiguous',
   'name_en', 'name_ko', 'name_ja',
   'corporate_number', 'registration_number', 'business_number', 'lei', 'ticker',
-  'country', 'status', 'sent_with', 'country_hint',
+  'country', 'status', 'invoice_number', 'invoice_status', 'invoice_as_of', 'sent_with', 'country_hint',
 ].map((name) => `entityapi_${name}`);
 const DONE = new Set(['matched', 'not_matched']);
 // Extra columns that may be sent with a name, and the values the API takes. Other values are left out.
@@ -85,7 +85,8 @@ export function toFields(r, sentWith, countryHint) {
     r.confidence, r.ambiguous === undefined ? '' : String(r.ambiguous),
     r.legal_name?.en, r.legal_name?.ko, r.legal_name?.ja,
     ids.corporate_number, ids.registration_number, ids.business_number, ids.lei, ids.ticker,
-    r.country, r.status, sentWith, countryHint,
+    // Japanese qualified invoice registration. Empty when the answer has none.
+    r.country, r.status, r.invoice?.number, r.invoice?.status, r.invoice?.as_of, sentWith, countryHint,
   ];
   return values.map((v) => safeCell(v));
 }
