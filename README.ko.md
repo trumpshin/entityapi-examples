@@ -51,9 +51,10 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - 입력은 머리글 줄이 있는 UTF-8 CSV입니다. 이름 열은 `name`, `company`, `company_name`, `회사명`, `会社名`이며, 다른 이름이면 `--name-column`으로 지정합니다.
 - 결과는 새 파일(기본 `<입력>.enriched.csv`)에 씁니다. 입력 파일에는 쓰지 않습니다. 빈 줄은 빠집니다.
-- 추가되는 열은 `entityapi_`로 시작합니다. state, decision, matched_on, confidence, ambiguous, 영어·한국어·일본어 이름, 법인번호·법인등록번호·사업자등록번호, LEI, ticker, country, status, country_hint입니다.
+- 추가되는 열은 `entityapi_`로 시작합니다. state, decision, reason, matched_on, confidence, ambiguous, 영어·한국어·일본어 이름, 법인번호·법인등록번호·사업자등록번호, LEI, ticker, country, status, sent_with, country_hint입니다.
 - `entityapi_state`는 `matched`, `not_matched`, `unchecked`, `pending`, `no_name`, `name_too_long`(200자 초과) 중 하나입니다.
 - 한 요청에 이름을 100개까지 보냅니다. 여러 번 나오는 이름은 한 번만 보냅니다.
+- `--address-column`, `--website-column`, `--number-column`, `--country-column`을 쓰면 그 열을 이름과 함께 보냅니다. 이름이 같은 회사가 여럿일 때는 주소가 가장 도움이 됩니다. 너무 긴 값이나 두 글자 코드가 아닌 나라는 빼고 이름만 보냅니다. 이름이 같아도 값이 다른 행은 따로 보내고 따로 셉니다.
 - 한도나 요청 실패로 멈추면 끝난 행은 저장되고 종료 코드는 2입니다. 같은 명령을 다시 실행하면 이어서 합니다. `--max-wait 3600`을 주면 시간 한도가 풀릴 때까지 기다립니다.
 - 남은 한도보다 많은 이름을 담은 요청은 전체가 거절됩니다. `--batch-size`로 줄여 보냅니다.
 - `=`, `+`, `-`, `@`, 탭, 캐리지 리턴(전각 문자 포함)으로 시작하는 칸에는 앞에 `'`를 붙여 스프레드시트가 수식으로 실행하지 않게 합니다.
@@ -100,7 +101,7 @@ Node와 Python 클라이언트는 429와 503에서 `Retry-After`가 60초 이하
 
 ## 결과를 쓰기 전에 확인할 것
 
-매칭 결과는 점수가 붙은 제안이며 보증이 아닙니다. 예제는 `matched`가 true, `ambiguous`가 false, `matched_on`이 name·alias·brand·domain, `confidence`가 0.95 이상이면 `accept`, 매칭됐지만 조건에 어긋나거나 후보가 있으면 `review`, 그 밖은 `reject`로 표시합니다. 신용, 법률, 신원 확인, 제재 대상 판단의 유일한 근거로 쓰지 않습니다.
+매칭 결과는 점수가 붙은 제안이며 보증이 아닙니다. 답마다 `decision`이 있습니다. `accept`는 그대로 써도 되는 답, `review`는 사람이 확인할 답, `reject`는 맞는 회사가 없다는 뜻입니다. `reason`은 그 이유로, `exact_name`, `address`, `name_number_conflict` 등이 있습니다. CSV 도구와 시트 함수는 API가 준 판정을 그대로 보여 줍니다. 신용, 법률, 신원 확인, 제재 대상 판단의 유일한 근거로 쓰지 않습니다.
 
 ## 데이터 출처
 

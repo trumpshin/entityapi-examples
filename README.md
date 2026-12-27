@@ -51,9 +51,10 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - The input is a UTF-8 CSV with a header row. The name column is `name`, `company`, `company_name`, `회사명` or `会社名`, or the one you give with `--name-column`.
 - The output is a new file (default `<input>.enriched.csv`). The input is never written to. Blank lines are dropped.
-- Added columns start with `entityapi_`: state, decision, matched_on, confidence, ambiguous, names in English, Korean and Japanese, corporate, registration and business numbers, LEI, ticker, country, status, country_hint.
+- Added columns start with `entityapi_`: state, decision, reason, matched_on, confidence, ambiguous, names in English, Korean and Japanese, corporate, registration and business numbers, LEI, ticker, country, status, sent_with, country_hint.
 - `entityapi_state` is `matched`, `not_matched`, `unchecked`, `pending`, `no_name` or `name_too_long` (over 200 characters).
 - Up to 100 names go in one request. A name that appears several times is sent once.
+- `--address-column`, `--website-column`, `--number-column` and `--country-column` send that column with the name. An address helps most when several companies share a name. A value that is too long, or a country that is not a two-letter code, is left out and the name is sent without it. Rows with the same name but different values are sent, and counted, separately.
 - When a limit or a failed request stops the run, finished rows are saved and the exit code is 2. Run the same command again to continue. `--max-wait 3600` lets the tool wait for the hourly reset.
 - A request that needs more names than you have left is refused as a whole. Use `--batch-size` to send fewer.
 - Cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return (or their full-width forms) get a leading `'`, so a spreadsheet does not run them as formulas.
@@ -100,7 +101,7 @@ A name that is not found is not an error: the answer is 200 with `matched: false
 
 ## Check before you use a result
 
-A match is a suggestion with a score, not a guarantee. The samples label a result `accept` when `matched` is true, `ambiguous` is false, `matched_on` is name, alias, brand or domain, and `confidence` is 0.95 or higher; `review` when it matched without meeting all of these or has candidates; `reject` otherwise. Do not use results as the only basis for credit, legal, identity or sanctions decisions.
+A match is a suggestion with a score, not a guarantee. Each answer has a `decision`: `accept` to use it, `review` to have a person look at it, `reject` when nothing fits. `reason` says why, for example `exact_name`, `address` or `name_number_conflict`. The CSV tool and the Sheets function show the decision as the API gives it. Do not use results as the only basis for credit, legal, identity or sanctions decisions.
 
 ## Data sources
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Fill a CSV of company names with names, official numbers, LEI and ticker.
 // Usage: node tools/fill-csv.mjs input.csv [-o output.csv] [--name-column name]
-//        [--country JP] [--batch-size 100] [--max-wait 60]
+//        [--country JP] [--address-column address] [--website-column url]
+//        [--number-column number] [--country-column country]
+//        [--batch-size 100] [--max-wait 60]
 import { readFile, rename, rm, stat, writeFile, realpath } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -9,12 +11,14 @@ import { pathToFileURL } from 'node:url';
 import { createClient, ApiError, BATCH_MAX, NAME_MAX } from '../node/entityapi.mjs';
 
 export const COLUMNS = [
-  'state', 'decision', 'matched_on', 'confidence', 'ambiguous',
+  'state', 'decision', 'reason', 'matched_on', 'confidence', 'ambiguous',
   'name_en', 'name_ko', 'name_ja',
   'corporate_number', 'registration_number', 'business_number', 'lei', 'ticker',
-  'country', 'status', 'country_hint',
+  'country', 'status', 'sent_with', 'country_hint',
 ].map((name) => `entityapi_${name}`);
 const DONE = new Set(['matched', 'not_matched']);
+// Extra columns that may be sent with a name, and the values the API takes. Other values are left out.
+const EXTRA = { address: /^.{1,200}$/s, website: /^.{1,200}$/s, number: /^.{1,40}$/s, country: /^[A-Za-z]{2}$/ };
 const NAME_HEADERS = ['name', 'company', 'company_name', '회사명', '会社名'];
 
 // ---- CSV ----
@@ -70,29 +74,26 @@ async function readCsv(path) {
 }
 
 // ---- results ----
-export function toFields(r, countryHint) {
+export function toFields(r, sentWith, countryHint) {
   // The API says so when it could not finish checking. Such a row is asked again next time.
   const unchecked = /could not be checked/i.test(r.message ?? '');
-  const solid = ['name', 'alias', 'brand', 'domain'].includes(r.matched_on);
-  const decision = r.matched && !r.ambiguous && solid && r.confidence >= 0.95 ? 'accept'
-    : r.matched || r.candidates?.length ? 'review' : 'reject';
   const ids = r.identifiers ?? {};
   const values = [
     unchecked ? 'unchecked' : r.matched ? 'matched' : 'not_matched',
     // No verdict for an answer that could not be checked: it must not read as a rejection.
-    unchecked && !r.matched ? '' : decision, r.matched_on,
+    unchecked && !r.matched ? '' : r.decision, r.reason, r.matched_on,
     r.confidence, r.ambiguous === undefined ? '' : String(r.ambiguous),
     r.legal_name?.en, r.legal_name?.ko, r.legal_name?.ja,
     ids.corporate_number, ids.registration_number, ids.business_number, ids.lei, ids.ticker,
-    r.country, r.status, countryHint,
+    r.country, r.status, sentWith, countryHint,
   ];
   return values.map((v) => safeCell(v));
 }
 
-const emptyFields = (state, countryHint) => {
+const emptyFields = (state, sentWith, countryHint) => {
   const fields = COLUMNS.map(() => '');
   fields[0] = state;
-  fields[COLUMNS.length - 1] = countryHint;
+  fields.splice(-2, 2, sentWith, countryHint);
   return fields;
 };
 
@@ -106,8 +107,8 @@ async function sameFile(a, b) {
   }
 }
 
-/** Finished answers kept in an earlier output: name -> fields. */
-async function finished(output, header, nameAt, countryHint) {
+/** Finished answers kept in an earlier output: row key -> fields. */
+async function finished(output, header, keyOf, sentWith, countryHint) {
   let old;
   try {
     old = await readCsv(output);
@@ -122,13 +123,14 @@ async function finished(output, header, nameAt, countryHint) {
   const kept = new Map();
   for (const row of old.rows.slice(1)) {
     const fields = row.slice(header.length);
-    if (DONE.has(fields[0]) && fields.at(-1) === safeCell(countryHint)) kept.set(row[nameAt], fields);
+    // Answers asked with other columns or another country are asked again.
+    if (DONE.has(fields[0]) && fields.at(-2) === sentWith && fields.at(-1) === safeCell(countryHint)) kept.set(keyOf(row), fields);
   }
   return kept;
 }
 
 export async function fillCsv({
-  input, output, nameColumn, country = '', batchSize = BATCH_MAX, client, log = () => {},
+  input, output, nameColumn, extraColumns = {}, country = '', batchSize = BATCH_MAX, client, log = () => {},
 }) {
   if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > BATCH_MAX) {
     throw new Error(`--batch-size must be from 1 to ${BATCH_MAX}`);
@@ -151,25 +153,36 @@ export async function fillCsv({
   let nameAt = header.findIndex((h) => wanted.includes(h.trim()) || (!nameColumn && wanted.includes(h.trim().toLowerCase())));
   if (nameAt < 0 && !nameColumn && header.length === 1) nameAt = 0;
   if (nameAt < 0) throw new Error(`No name column. Use --name-column with one of: ${header.join(', ')}`);
+  const extras = Object.keys(EXTRA).filter((field) => extraColumns[field]).map((field) => {
+    const at = header.findIndex((h) => h.trim() === extraColumns[field]);
+    if (at < 0) throw new Error(`No column ${extraColumns[field]}. The columns are: ${header.join(', ')}`);
+    return [field, at];
+  });
+  const sentWith = extras.map(([field]) => field).join(' ');
+  // Rows with the same name but another address are different questions.
+  const keyOf = (row) => JSON.stringify([nameAt, ...extras.map(([, at]) => at)].map((at) => safeCell(row[at])));
   rows.forEach((row, n) => {
     if (row.length > header.length) throw new Error(`Data row ${n + 1} has more fields than the header`);
     while (row.length < header.length) row.push('');
   });
 
-  const kept = await finished(output, header, nameAt, country);
-  const results = new Map(); // name as written in the output -> fields
-  const pending = new Map(); // same key -> name to send (each name is sent once)
+  const kept = await finished(output, header, keyOf, sentWith, country);
+  const results = new Map(); // row key -> fields
+  const pending = new Map(); // row key -> what to send (each different row is sent once)
   for (const row of rows) {
-    const id = safeCell(row[nameAt]), name = row[nameAt].trim();
-    if (!name) results.set(id, emptyFields('no_name', country));
-    else if (name.length > NAME_MAX) results.set(id, emptyFields('name_too_long', country));
+    const id = keyOf(row), name = row[nameAt].trim();
+    if (!name) results.set(id, emptyFields('no_name', sentWith, country));
+    else if (name.length > NAME_MAX) results.set(id, emptyFields('name_too_long', sentWith, country));
     else if (kept.has(id)) results.set(id, kept.get(id));
-    else pending.set(id, name);
+    else {
+      const values = extras.map(([field, at]) => [field, row[at].trim()]).filter(([field, v]) => EXTRA[field].test(v));
+      pending.set(id, values.length ? { name, ...Object.fromEntries(values) } : name);
+    }
   }
 
   const write = async () => {
     const table = [[...header, ...COLUMNS], ...rows.map((row) => [
-      ...row, ...(results.get(safeCell(row[nameAt])) ?? emptyFields('pending', country)),
+      ...row, ...(results.get(keyOf(row)) ?? emptyFields('pending', sentWith, country)),
     ])];
     const temp = `${output}.${process.pid}.tmp`;
     try {
@@ -187,7 +200,7 @@ export async function fillCsv({
     const batch = queue.slice(sent, sent + batchSize);
     let answer;
     try {
-      answer = await client.batchEnrich(batch.map(([, name]) => name), country);
+      answer = await client.batchEnrich(batch.map(([, item]) => item), country);
     } catch (error) {
       stopped = error;
       break;
@@ -196,13 +209,13 @@ export async function fillCsv({
       stopped = new Error('The answer does not have one result for each name');
       break;
     }
-    batch.forEach(([id], n) => results.set(id, toFields(answer.results[n], country)));
+    batch.forEach(([id], n) => results.set(id, toFields(answer.results[n], sentWith, country)));
     sent += batch.length;
     await write();
     log(`${sent}/${queue.length} names`);
   }
 
-  const count = (state) => rows.filter((row) => (results.get(safeCell(row[nameAt]))?.[0] ?? 'pending') === state).length;
+  const count = (state) => rows.filter((row) => (results.get(keyOf(row))?.[0] ?? 'pending') === state).length;
   const counts = Object.fromEntries(
     ['matched', 'not_matched', 'unchecked', 'pending', 'no_name', 'name_too_long'].map((s) => [s, count(s)]),
   );
@@ -213,6 +226,9 @@ const HELP = `Usage: node tools/fill-csv.mjs input.csv [options]
   -o, --output FILE     default: <input>.enriched.csv
   --name-column NAME    default: name, company, company_name, 회사명 or 会社名
   --country XX          country hint for every row, such as KR or JP
+  --address-column NAME, --website-column NAME, --number-column NAME, --country-column NAME
+                        columns to send with the name. An address helps most
+                        when several companies share a name
   --batch-size N        names per request, 1-100 (default 100)
   --max-wait SECONDS    longest Retry-After to wait out (default 60)
 The key is read from ENTITYAPI_KEY. Run the same command again to resume.`;
@@ -224,6 +240,7 @@ async function main() {
       output: { type: 'string', short: 'o' },
       'name-column': { type: 'string' },
       country: { type: 'string' },
+      ...Object.fromEntries(Object.keys(EXTRA).map((field) => [`${field}-column`, { type: 'string' }])),
       'batch-size': { type: 'string', default: '100' },
       'max-wait': { type: 'string', default: '60' },
       help: { type: 'boolean', short: 'h' },
@@ -244,6 +261,7 @@ async function main() {
     input: positionals[0],
     output: values.output,
     nameColumn: values['name-column'],
+    extraColumns: Object.fromEntries(Object.keys(EXTRA).map((field) => [field, values[`${field}-column`]])),
     country: values.country,
     batchSize: Number(values['batch-size']),
     client,

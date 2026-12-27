@@ -97,9 +97,7 @@ function entityLimitMessage_(wait) {
 }
 
 function entityRow_(r) {
-  var solid = ['name', 'alias', 'brand', 'domain'].indexOf(r.matched_on) >= 0;
-  var decision = r.matched && !r.ambiguous && solid && r.confidence >= 0.95 ? 'accept'
-    : r.matched || (r.candidates || []).length ? 'review' : 'reject';
+  var decision = r.decision;
   var ids = r.identifiers || {};
   var name = r.legal_name || {};
   // No verdict for an answer that could not be checked: it must not read as a rejection.

@@ -9,7 +9,7 @@ import { RateLimitError } from '../node/entityapi.mjs';
 const answer = (query) => ({
   query, matched: true, confidence: 1, matched_on: 'name', ambiguous: false, candidates: [],
   legal_name: { en: `=${query}`, ko: '', ja: '' }, country: 'JP', status: null,
-  identifiers: { corporate_number: '0000000000000' }, message: null,
+  identifiers: { corporate_number: '0000000000000' }, message: null, decision: 'accept', reason: 'exact_name',
 });
 
 function fakeClient({ failAt = Infinity } = {}) {
@@ -19,7 +19,7 @@ function fakeClient({ failAt = Infinity } = {}) {
     async batchEnrich(names) {
       if (sent.length >= failAt) throw new RateLimitError('day limit', 40000);
       sent.push(names);
-      return { results: names.map(answer) };
+      return { results: names.map((n) => answer(n.name ?? n)) };
     },
   };
 }
@@ -76,6 +76,24 @@ test('keeps finished rows after a limit and resumes', async (t) => {
   const second = await fillCsv({ input, batchSize: 2, client });
   assert.deepEqual(client.sent, [['C']]);
   assert.equal(second.counts.matched, 3);
+});
+
+test('sends the chosen columns with the name and asks again when they change', async (t) => {
+  const { input } = await folder(t, `name,addr\nA,Tokyo\nA,Osaka\nA,Tokyo\nB,\nC,${'x'.repeat(201)}\n`);
+  const client = fakeClient();
+  const done = await fillCsv({ input, extraColumns: { address: 'addr' }, client });
+  assert.deepEqual(client.sent, [[{ name: 'A', address: 'Tokyo' }, { name: 'A', address: 'Osaka' }, 'B', 'C']]);
+  const rows = await table(done.output);
+  assert.deepEqual([rows[0].entityapi_decision, rows[0].entityapi_reason, rows[0].entityapi_sent_with], ['accept', 'exact_name', 'address']);
+  const same = fakeClient(), other = fakeClient();
+  await fillCsv({ input, extraColumns: { address: 'addr' }, client: same });
+  assert.equal(same.sent.length, 0);
+  await fillCsv({ input, client: other });
+  assert.deepEqual(other.sent, [['A', 'B', 'C']]);
+  const countries = await folder(t, 'name,where\nD,JP\nE,Japan\nF,J\n'), third = fakeClient();
+  await fillCsv({ input: countries.input, extraColumns: { country: 'where' }, client: third });
+  assert.deepEqual(third.sent, [[{ name: 'D', country: 'JP' }, 'E', 'F']]);
+  await assert.rejects(fillCsv({ input, extraColumns: { number: 'nope' }, client: other }), /No column nope/);
 });
 
 test('asks again for rows that could not be checked', async (t) => {

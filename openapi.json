@@ -48,6 +48,26 @@
           ],
           "description": "Two-letter country code such as KR, JP or US",
           "maxLength": 2
+         },
+         "address": {
+          "type": "string",
+          "description": "Registered address. Narrows down companies that share a name. Not stored",
+          "maxLength": 200
+         },
+         "website": {
+          "type": "string",
+          "description": "Company website. Not stored",
+          "maxLength": 200
+         },
+         "number": {
+          "type": "string",
+          "description": "Official number you already have. Not stored",
+          "maxLength": 40
+         },
+         "country": {
+          "type": "string",
+          "description": "Two-letter country code such as KR, JP or US",
+          "maxLength": 2
          }
         },
         "required": [
@@ -105,7 +125,7 @@
       }
      },
      "413": {
-      "description": "The body is over 200,000 bytes",
+      "description": "The body is over 300,000 bytes",
       "content": {
        "application/json": {
         "schema": {
@@ -168,10 +188,18 @@
          "queries": {
           "type": "array",
           "items": {
-           "type": "string",
-           "description": "Company name in Korean, Japanese or English",
-           "maxLength": 200
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "Company name in Korean, Japanese or English",
+             "maxLength": 200
+            },
+            {
+             "$ref": "#/components/schemas/Entry"
+            }
+           ]
           },
+          "description": "Names, or objects with a name and what else you know",
           "maxItems": 100
          },
          "country_hint": {
@@ -274,7 +302,7 @@
       }
      },
      "413": {
-      "description": "The body is over 200,000 bytes",
+      "description": "The body is over 300,000 bytes",
       "content": {
        "application/json": {
         "schema": {
@@ -1159,10 +1187,18 @@
          "queries": {
           "type": "array",
           "items": {
-           "type": "string",
-           "description": "Company name in Korean, Japanese or English",
-           "maxLength": 200
+           "anyOf": [
+            {
+             "type": "string",
+             "description": "Company name in Korean, Japanese or English",
+             "maxLength": 200
+            },
+            {
+             "$ref": "#/components/schemas/Entry"
+            }
+           ]
           },
+          "description": "Names, or objects with a name and what else you know",
           "maxItems": 100
          },
          "country_hint": {
@@ -1253,7 +1289,7 @@
       }
      },
      "413": {
-      "description": "The body is over 200,000 bytes",
+      "description": "The body is over 300,000 bytes",
       "content": {
        "application/json": {
         "schema": {
@@ -1390,7 +1426,7 @@
       }
      },
      "413": {
-      "description": "The body is over 200,000 bytes",
+      "description": "The body is over 300,000 bytes",
       "content": {
        "application/json": {
         "schema": {
@@ -1924,6 +1960,14 @@
      "isin": {
       "type": "string",
       "description": "ISIN"
+     },
+     "business_number_prefix": {
+      "type": "string",
+      "description": "First 6 digits of a Korean business registration number. The full number is not confirmed"
+     },
+     "state_registration_number": {
+      "type": "string",
+      "description": "US state registration number, written as state-number"
      }
     },
     "required": [],
@@ -2003,6 +2047,17 @@
      "address": {
       "type": "string",
       "description": "Registered address. Only on candidates from the company register"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Source ids. Only on candidates from the company register"
+     },
+     "as_of": {
+      "type": "string",
+      "description": "Date of the source data (YYYY-MM-DD), the oldest one when there are several. Only on answers from the company register"
      }
     },
     "required": [
@@ -2111,7 +2166,7 @@
        "string",
        "null"
       ],
-      "description": "Name in the Korean or Japanese company register, when confirmed by number"
+      "description": "Registered name. For Korea and Japan, the name in the company register when confirmed by number. For other countries, the legal name on the LEI record"
      },
      "aliases": {
       "type": [
@@ -2252,6 +2307,87 @@
        "null"
       ],
       "description": "Explanation in English. It says so when the company register could not be checked: that answer may be incomplete, so ask again later"
+     },
+     "as_of": {
+      "type": "string",
+      "description": "Date of the source data (YYYY-MM-DD), the oldest one when there are several. Only on answers from the company register"
+     },
+     "decision": {
+      "type": "string",
+      "description": "What to do with the answer: use it, show it to a person, or treat it as not found. Only from enrich and the batch requests",
+      "enum": [
+       "accept",
+       "review",
+       "reject"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why. Only with decision",
+      "enum": [
+       "exact_name",
+       "address",
+       "number",
+       "website",
+       "cleaned_name",
+       "same_name",
+       "similar_name",
+       "name_number_conflict",
+       "not_found"
+      ]
+     },
+     "state": {
+      "type": "string",
+      "description": "unknown unless a source says the company is active or closed. Only with decision",
+      "enum": [
+       "active",
+       "closed",
+       "unknown"
+      ]
+     },
+     "cleaned": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "description": "The name that was looked up"
+       },
+       "dropped": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "text": {
+           "type": "string"
+          },
+          "why": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "text",
+          "why"
+         ]
+        },
+        "description": "Words taken off, such as a branch name"
+       }
+      },
+      "required": [
+       "name",
+       "dropped"
+      ],
+      "description": "Only when the name was looked up again without extra words"
+     },
+     "ref": {
+      "type": [
+       "string",
+       "integer"
+      ],
+      "description": "Your ref, sent back as it came. Only when you sent one"
+     },
+     "error": {
+      "type": "string",
+      "description": "Only when this entry of a batch could not be read. The other entries are answered as usual"
      }
     },
     "required": [
@@ -2279,6 +2415,47 @@
      "status",
      "sources",
      "message"
+    ]
+   },
+   "Entry": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "Company name in Korean, Japanese or English",
+      "maxLength": 200
+     },
+     "ref": {
+      "type": [
+       "string",
+       "integer"
+      ],
+      "maxLength": 100,
+      "description": "Your row id. Sent back as it came. Not stored"
+     },
+     "address": {
+      "type": "string",
+      "description": "Registered address. Narrows down companies that share a name. Not stored",
+      "maxLength": 200
+     },
+     "website": {
+      "type": "string",
+      "description": "Company website. Not stored",
+      "maxLength": 200
+     },
+     "number": {
+      "type": "string",
+      "description": "Official number you already have. Not stored",
+      "maxLength": 40
+     },
+     "country": {
+      "type": "string",
+      "description": "Two-letter country code such as KR, JP or US",
+      "maxLength": 2
+     }
+    },
+    "required": [
+     "name"
     ]
    },
    "Counts": {

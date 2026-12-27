@@ -51,9 +51,10 @@ node tools/fill-csv.mjs input.csv --name-column name --country JP -o output.csv
 
 - 入力は見出し行のあるUTF-8のCSVです。名前の列は`name`、`company`、`company_name`、`회사명`、`会社名`です。ほかの列名の場合は`--name-column`で指定します。
 - 結果は新しいファイル(既定は`<入力>.enriched.csv`)に書きます。入力ファイルには書き込みません。空行は除かれます。
-- 追加する列は`entityapi_`で始まります。state、decision、matched_on、confidence、ambiguous、英語・韓国語・日本語の名前、法人番号・韓国の法人登録番号・事業者登録番号、LEI、ticker、country、status、country_hintです。
+- 追加する列は`entityapi_`で始まります。state、decision、reason、matched_on、confidence、ambiguous、英語・韓国語・日本語の名前、法人番号・韓国の法人登録番号・事業者登録番号、LEI、ticker、country、status、sent_with、country_hintです。
 - `entityapi_state`は`matched`、`not_matched`、`unchecked`、`pending`、`no_name`、`name_too_long`(200文字超)のいずれかです。
 - 1回のリクエストで最大100件を送ります。同じ名前が複数回あっても送るのは一度です。
+- `--address-column`、`--website-column`、`--number-column`、`--country-column`を指定すると、その列を名前と一緒に送ります。同じ名前の会社が複数あるときは、住所がいちばん役に立ちます。長すぎる値や2文字コードでない国は外し、名前だけを送ります。名前が同じでも値が違う行は別々に送り、別々に数えます。
 - 上限やリクエストの失敗で停止した場合、完了した行は保存され、終了コードは2になります。同じコマンドをもう一度実行すると続きから処理します。`--max-wait 3600`を指定すると、時間の上限が戻るまで待ちます。
 - 残りの件数より多い名前を含むリクエストは、全体が拒否されます。`--batch-size`で件数を減らしてください。
 - `=`、`+`、`-`、`@`、タブ、復帰文字(全角も含みます)で始まるセルには先頭に`'`を付け、表計算ソフトが数式として実行しないようにします。
@@ -100,7 +101,7 @@ NodeとPythonのクライアントは、429と503で`Retry-After`が60秒以下�
 
 ## 結果を使う前の確認
 
-一致の結果はスコア付きの提案であり、保証ではありません。サンプルは、`matched`がtrue、`ambiguous`がfalse、`matched_on`がname・alias・brand・domainのいずれか、`confidence`が0.95以上なら`accept`、一致したが条件を満たさないか候補がある場合は`review`、それ以外は`reject`とします。与信、法務、本人確認、制裁対象の判断を、この結果だけで行わないでください。
+一致の結果はスコア付きの提案であり、保証ではありません。回答ごとに`decision`が付きます。`accept`はそのまま使える回答、`review`は人が確認する回答、`reject`は合う会社がないという意味です。`reason`はその理由で、`exact_name`、`address`、`name_number_conflict`などがあります。CSVツールとシート関数は、APIの判定をそのまま表示します。与信、法務、本人確認、制裁対象の判断を、この結果だけで行わないでください。
 
 ## データの出典
 
