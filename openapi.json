@@ -1343,6 +1343,171 @@
     ]
    }
   },
+  "/v1/account/interest": {
+   "post": {
+    "operationId": "answerInterest",
+    "summary": "Answer the question on the list page about a product that is not on sale yet. Only your last answer is kept",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "answer": {
+          "type": "string",
+          "enum": [
+           "yes",
+           "expensive",
+           "monthly",
+           "no"
+          ]
+         },
+         "rows": {
+          "type": "integer",
+          "enum": [
+           1000,
+           5000,
+           20000,
+           100000
+          ],
+          "description": "Size range of the list (this many rows or fewer; 100000 includes more)"
+         },
+         "notify": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "answer",
+         "rows",
+         "notify"
+        ]
+       },
+       "example": {
+        "answer": "yes",
+        "rows": 1000,
+        "notify": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "interest": {
+           "type": "object",
+           "properties": {
+            "answer": {
+             "type": "string"
+            },
+            "at": {
+             "type": "string",
+             "format": "date-time"
+            }
+           },
+           "required": [
+            "answer",
+            "at"
+           ]
+          }
+         },
+         "required": [
+          "interest"
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "A value is not allowed",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "No key was sent, or not signed in",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not allowed: a wrong or old key, a suspended account, or a request from another site",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "The body is over 300,000 bytes",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "The format is wrong, for example a name over 200 characters",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "A limit of the account, of all accounts together or of your network address is reached. Wait for Retry-After seconds",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Temporarily unavailable",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
   "/v1/account/keys": {
    "post": {
     "operationId": "addAccountKey",
